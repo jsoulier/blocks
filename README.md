@@ -54,8 +54,14 @@ cd bin
 Get [emsdk](https://emscripten.org/docs/getting_started/downloads.html)
 
 ```bash
-emcmake cmake -S . -B build/web -G Ninja
-cmake --build build/web
+git clone https://github.com/jsoulier/blocks --recurse-submodules
+cd blocks
+mkdir build
+cd build
+emcmake cmake .. -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build . --parallel 8
+cd ..
+python server.py
 ```
 
 #### Android
