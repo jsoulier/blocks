@@ -1,7 +1,7 @@
 #include "shader.hlsl"
 
-BINDING(0) Texture2DArray<float4> atlasTexture : register(t0, space2);
-BINDING(1) SamplerState atlasSampler : register(s0, space2);
+BINDING(0, 2) Texture2DArray<float4> atlasTexture : register(t0, space2);
+BINDING(1, 2) SamplerState atlasSampler : register(s0, space2);
 
 cbuffer UniformBuffer : register(b0, space3)
 {

@@ -7,9 +7,9 @@
 
 // TODO: Remove when SDL shadercross automatically handles the WGSL bindings
 #ifdef WGSL
-#define BINDING(index) [[vk::binding(index, 2)]]
+#define BINDING(index, group) [[vk::binding(index, group)]]
 #else
-#define BINDING(index)
+#define BINDING(index, group)
 #endif
 
 static const float kEpsilon = 0.001f;
