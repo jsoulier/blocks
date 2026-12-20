@@ -370,7 +370,8 @@ SDL_AppResult SDLCALL SDL_AppInit(void** appstate, int argc, char** argv)
     SDL_SetBooleanProperty(device_props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_DXIL_BOOLEAN, true);
     SDL_SetBooleanProperty(device_props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_MSL_BOOLEAN, true);
     SDL_SetBooleanProperty(device_props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_WGSL_BOOLEAN, true);
-#ifndef NDEBUG
+    // TODO: Remove when SDL's WebGPU backend supports debug groups in render passes without debug mode
+#if !defined(NDEBUG) || defined(SDL_PLATFORM_EMSCRIPTEN)
     SDL_SetBooleanProperty(device_props, SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, true);
 #else
     SDL_SetBooleanProperty(device_props, SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, false);
@@ -381,6 +382,9 @@ SDL_AppResult SDLCALL SDL_AppInit(void** appstate, int argc, char** argv)
     if (!device)
     {
         SDL_Log("Failed to create device: %s", SDL_GetError());
+#ifdef SDL_PLATFORM_EMSCRIPTEN
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Blocks", "Your browser probably doesn't support WebGPU", window);
+#endif
         return SDL_APP_FAILURE;
     }
     if (!SDL_ClaimWindowForGPUDevice(device, window))

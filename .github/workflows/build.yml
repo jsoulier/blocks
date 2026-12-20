@@ -5,7 +5,7 @@ on:
   pull_request:
 
 jobs:
-  build:
+  desktop:
     strategy:
       matrix:
         os:
@@ -84,3 +84,53 @@ jobs:
       - name: Build
         working-directory: android
         run: ./gradlew assembleDebug
+
+  web:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+          git clone --depth 1 https://github.com/emscripten-core/emsdk
+          ./emsdk/emsdk install latest
+          ./emsdk/emsdk activate latest
+
+      - name: Build
+        run: |
+          source ./emsdk/emsdk_env.sh
+          emcmake cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 4
+
+      - name: Package
+        run: |
+          mkdir site
+          cp build/bin/blocks.html site/index.html
+          cp build/bin/blocks.js build/bin/blocks.wasm build/bin/blocks.data site
+
+      - name: Upload
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: web
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5

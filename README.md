@@ -1,13 +1,13 @@
 # Blocks
 
-Tiny Minecraft clone in C and HLSL using the new SDL3 GPU API
+Tiny Minecraft clone in C and HLSL using the new SDL3 GPU API ([click here to play!](https://jsoulier.github.io/blocks/))
 
 ![](doc/image3.png)
 *Running on Desktop*
 
 ![](doc/image1.jpg)
 ![](doc/image4.jpg)
-*Running on a Samsung Galaxy A17*
+*Running on Android*
 
 ### Features
 

@@ -604,7 +604,10 @@ void World_Free()
     for (int x = 0; x < WORLD_WIDTH; x++)
     for (int z = 0; z < WORLD_WIDTH; z++)
     {
-        FreeChunk(chunks[x][z]);
+        if (chunks[x][z])
+        {
+            FreeChunk(chunks[x][z]);
+        }
     }
     GPUBuffer_Free(&gpu_indices);
     for (int i = 0; i < WORLD_MESH_TYPE_COUNT; i++)
