@@ -3,6 +3,7 @@
 #include "block.h"
 #include "buffer.h"
 #include "direction.h"
+#include "light.h"
 
 typedef struct Material
 {

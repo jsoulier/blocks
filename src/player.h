@@ -19,6 +19,7 @@ typedef struct Player
     PlayerController controller;
     float velocity[3];
     bool is_on_ground;
+    int footstep;
     WorldQuery query;
     Block block;
 } Player;

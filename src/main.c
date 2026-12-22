@@ -4,12 +4,13 @@
 
 #include "block.h"
 #include "camera.h"
-#include "hud.inc"
 #include "input.h"
 #include "player.h"
 #include "save.h"
 #include "shader.h"
 #include "sky.h"
+#include "sound.h"
+#include "ui.inc"
 #include "world.h"
 
 static const Uint64 SAVE_INTERVAL = 10000;
@@ -31,6 +32,17 @@ static const SDL_GPUSampleCount SAMPLE_COUNT = SDL_GPU_SAMPLECOUNT_4;
 static const SDL_GPUTextureFormat POSITION_FORMAT = SDL_GPU_TEXTUREFORMAT_R32G32B32A32_FLOAT;
 #endif
 
+static const char* BUTTONS[UI_BUTTON_COUNT] =
+{
+    [UI_BUTTON_PLACE] = "place.png",
+    [UI_BUTTON_BREAK] = "break.png",
+    [UI_BUTTON_JUMP] = "jump.png",
+    [UI_BUTTON_SPRINT] = "sprint.png",
+    [UI_BUTTON_BLOCK_NEXT] = "next.png",
+    [UI_BUTTON_CONTROLLER] = "fly.png",
+    [UI_BUTTON_BLOCK_PREV] = "prev.png",
+};
+
 static SDL_Window* window;
 static SDL_GPUDevice* device;
 static SDL_GPUTextureFormat color_format;
@@ -39,9 +51,10 @@ static SDL_GPUGraphicsPipeline* opaque_pipeline;
 static SDL_GPUGraphicsPipeline* transparent_pipeline;
 static SDL_GPUGraphicsPipeline* sky_pipeline;
 static SDL_GPUGraphicsPipeline* raycast_pipeline;
-static SDL_GPUGraphicsPipeline* hud_pipeline;
+static SDL_GPUGraphicsPipeline* ui_pipeline;
 static SDL_Surface* atlas_surface;
 static SDL_GPUTexture* atlas_texture;
+static SDL_GPUTexture* button_texture;
 static SDL_GPUTexture* depth_texture;
 static SDL_GPUTexture* position_texture;
 static SDL_GPUTexture* msaa_color_texture;
@@ -156,6 +169,96 @@ static bool CreateAtlas()
     }
     SDL_SubmitGPUCommandBuffer(command_buffer);
     SDL_ReleaseGPUTexture(device, source_texture);
+    SDL_ReleaseGPUTransferBuffer(device, transfer_buffer);
+    return true;
+}
+
+static bool CreateButtons()
+{
+    SDL_Surface* surfaces[UI_BUTTON_COUNT] = {0};
+    for (int i = 0; i < UI_BUTTON_COUNT; i++)
+    {
+        char path[1024] = {0};
+        SDL_snprintf(path, sizeof(path), "%s%s", SDL_GetBasePath(), BUTTONS[i]);
+        surfaces[i] = SDL_LoadPNG(path);
+        if (!surfaces[i])
+        {
+            SDL_Log("Failed to create button surface: %s", SDL_GetError());
+            return false;
+        }
+        SDL_assert(surfaces[i]->w == surfaces[0]->w);
+        SDL_assert(surfaces[i]->h == surfaces[0]->h);
+    }
+    const int width = surfaces[0]->w;
+    const int height = surfaces[0]->h;
+    const Uint32 size = width * height * 4;
+    SDL_GPUTransferBuffer* transfer_buffer = NULL;
+    {
+        SDL_GPUTextureCreateInfo info = {0};
+        info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+        info.type = SDL_GPU_TEXTURETYPE_2D_ARRAY;
+        info.layer_count_or_depth = UI_BUTTON_COUNT;
+        info.num_levels = 1;
+        info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        info.width = width;
+        info.height = height;
+        button_texture = SDL_CreateGPUTexture(device, &info);
+        if (!button_texture)
+        {
+            SDL_Log("Failed to create button texture: %s", SDL_GetError());
+            return false;
+        }
+    }
+    {
+        SDL_GPUTransferBufferCreateInfo info = {0};
+        info.size = size * UI_BUTTON_COUNT;
+        info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+        transfer_buffer = SDL_CreateGPUTransferBuffer(device, &info);
+        if (!transfer_buffer)
+        {
+            SDL_Log("Failed to create transfer buffer: %s", SDL_GetError());
+            return false;
+        }
+    }
+    Uint8* pixels = SDL_MapGPUTransferBuffer(device, transfer_buffer, false);
+    if (!pixels)
+    {
+        SDL_Log("Failed to map transfer buffer: %s", SDL_GetError());
+        return false;
+    }
+    for (int i = 0; i < UI_BUTTON_COUNT; i++)
+    {
+        SDL_memcpy(pixels + size * i, surfaces[i]->pixels, size);
+        SDL_DestroySurface(surfaces[i]);
+    }
+    SDL_UnmapGPUTransferBuffer(device, transfer_buffer);
+    SDL_GPUCommandBuffer* command_buffer = SDL_AcquireGPUCommandBuffer(device);
+    if (!command_buffer)
+    {
+        SDL_Log("Failed to acquire command buffer: %s", SDL_GetError());
+        return false;
+    }
+    SDL_GPUCopyPass* copy_pass = SDL_BeginGPUCopyPass(command_buffer);
+    if (!copy_pass)
+    {
+        SDL_Log("Failed to begin copy pass: %s", SDL_GetError());
+        return false;
+    }
+    for (int i = 0; i < UI_BUTTON_COUNT; i++)
+    {
+        SDL_GPUTextureTransferInfo info = {0};
+        SDL_GPUTextureRegion region = {0};
+        info.transfer_buffer = transfer_buffer;
+        info.offset = size * i;
+        region.texture = button_texture;
+        region.layer = i;
+        region.w = width;
+        region.h = height;
+        region.d = 1;
+        SDL_UploadToGPUTexture(copy_pass, &info, &region, false);
+    }
+    SDL_EndGPUCopyPass(copy_pass);
+    SDL_SubmitGPUCommandBuffer(command_buffer);
     SDL_ReleaseGPUTransferBuffer(device, transfer_buffer);
     return true;
 }
@@ -306,7 +409,7 @@ static bool CreateRaycastPipeline()
     return raycast_pipeline != NULL;
 }
 
-static bool CreateHudPipeline()
+static bool CreateUIPipeline()
 {
     SDL_GPUColorTargetDescription color_target = {0};
     color_target.format = color_format;
@@ -318,16 +421,16 @@ static bool CreateHudPipeline()
     color_target.blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
     color_target.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
     SDL_GPUGraphicsPipelineCreateInfo info = {0};
-    info.vertex_shader = Shader_Load(device, "hud.vert");
-    info.fragment_shader = Shader_Load(device, "hud.frag");
+    info.vertex_shader = Shader_Load(device, "ui.vert");
+    info.fragment_shader = Shader_Load(device, "ui.frag");
     info.target_info.num_color_targets = 1;
     info.target_info.color_target_descriptions = &color_target;
     info.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
     info.rasterizer_state.enable_depth_clip = true;
-    hud_pipeline = SDL_CreateGPUGraphicsPipeline(device, &info);
+    ui_pipeline = SDL_CreateGPUGraphicsPipeline(device, &info);
     SDL_ReleaseGPUShader(device, info.vertex_shader);
     SDL_ReleaseGPUShader(device, info.fragment_shader);
-    return hud_pipeline != NULL;
+    return ui_pipeline != NULL;
 }
 
 static bool CreateSamplers()
@@ -354,12 +457,12 @@ SDL_AppResult SDLCALL SDL_AppInit(void** appstate, int argc, char** argv)
     SDL_SetLogPriorities(SDL_LOG_PRIORITY_VERBOSE);
 #endif
     SDL_SetAppMetadata("Blocks", NULL, NULL);
-    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
+    if (!SDL_Init(SDL_INIT_VIDEO))
     {
         SDL_Log("Failed to initialize SDL: %s", SDL_GetError());
         return SDL_APP_FAILURE;
     }
-    window = SDL_CreateWindow("Blocks", 960, 720, SDL_WINDOW_RESIZABLE);
+    window = SDL_CreateWindow("Blocks", 960, 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     if (!window)
     {
         SDL_Log("Failed to create window: %s", SDL_GetError());
@@ -384,6 +487,8 @@ SDL_AppResult SDLCALL SDL_AppInit(void** appstate, int argc, char** argv)
         SDL_Log("Failed to create device: %s", SDL_GetError());
 #ifdef SDL_PLATFORM_EMSCRIPTEN
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Blocks", "Your browser probably doesn't support WebGPU", window);
+#elif defined(SDL_PLATFORM_ANDROID)
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Blocks", "Your device probably isn't Vulkan-conformant", window);
 #endif
         return SDL_APP_FAILURE;
     }
@@ -398,6 +503,11 @@ SDL_AppResult SDLCALL SDL_AppInit(void** appstate, int argc, char** argv)
     if (!CreateAtlas())
     {
         SDL_Log("Failed to create atlas: %s", SDL_GetError());
+        return SDL_APP_FAILURE;
+    }
+    if (!CreateButtons())
+    {
+        SDL_Log("Failed to create buttons: %s", SDL_GetError());
         return SDL_APP_FAILURE;
     }
     if (!CreateSamplers())
@@ -425,7 +535,7 @@ SDL_AppResult SDLCALL SDL_AppInit(void** appstate, int argc, char** argv)
         SDL_Log("Failed to create raycast pipeline: %s", SDL_GetError());
         return SDL_APP_FAILURE;
     }
-    if (!CreateHudPipeline())
+    if (!CreateUIPipeline())
     {
         SDL_Log("Failed to create ui pipeline: %s", SDL_GetError());
         return SDL_APP_FAILURE;
@@ -438,6 +548,7 @@ SDL_AppResult SDLCALL SDL_AppInit(void** appstate, int argc, char** argv)
     }
     SDL_FlashWindow(window, SDL_FLASH_BRIEFLY);
     SetWindowIcon();
+    Sound_Init();
     Save_Init();
     Input_Init(window);
     Sky_Load(&sky);
@@ -459,15 +570,17 @@ void SDLCALL SDL_AppQuit(void* appstate, SDL_AppResult result)
     Sky_Save(&sky);
     Save_Free();
     Input_Free();
+    Sound_Free();
     SDL_ReleaseGPUSampler(device, nearest_sampler);
     SDL_ReleaseGPUTexture(device, msaa_position_texture);
     SDL_ReleaseGPUTexture(device, msaa_color_texture);
     SDL_ReleaseGPUTexture(device, position_texture);
     SDL_ReleaseGPUTexture(device, depth_texture);
+    SDL_ReleaseGPUTexture(device, button_texture);
     SDL_ReleaseGPUTexture(device, atlas_texture);
     SDL_ReleaseGPUBuffer(device, block_buffer);
     SDL_DestroySurface(atlas_surface);
-    SDL_ReleaseGPUGraphicsPipeline(device, hud_pipeline);
+    SDL_ReleaseGPUGraphicsPipeline(device, ui_pipeline);
     SDL_ReleaseGPUGraphicsPipeline(device, raycast_pipeline);
     SDL_ReleaseGPUGraphicsPipeline(device, sky_pipeline);
     SDL_ReleaseGPUGraphicsPipeline(device, transparent_pipeline);
@@ -653,7 +766,7 @@ static void RenderTransparentPass(SDL_GPUCommandBuffer* command_buffer, SDL_GPUT
     SDL_EndGPURenderPass(render_pass);
 }
 
-static void RenderHudPass(SDL_GPUCommandBuffer* command_buffer, SDL_GPUTexture* swapchain_texture)
+static void RenderUIPass(SDL_GPUCommandBuffer* command_buffer, SDL_GPUTexture* swapchain_texture)
 {
     SDL_GPUColorTargetInfo color_info = {0};
     color_info.load_op = SDL_GPU_LOADOP_LOAD;
@@ -667,24 +780,26 @@ static void RenderHudPass(SDL_GPUCommandBuffer* command_buffer, SDL_GPUTexture* 
     }
     float safe[4];
     Input_GetSafeArea(safe);
-    Sint32 hud[8] = {0};
-    hud[0] = player.camera.width;
-    hud[1] = player.camera.height;
-    hud[2] = Input_GetDevice() == INPUT_DEVICE_TOUCH;
+    Sint32 ui[8] = {0};
+    ui[0] = player.camera.width;
+    ui[1] = player.camera.height;
+    ui[2] = Input_GetDevice() == INPUT_DEVICE_TOUCH;
     for (int i = 0; i < 4; i++)
     {
-        hud[4 + i] = safe[i];
+        ui[4 + i] = safe[i];
     }
     Uint32 block = Block_GetIndex(player.block, DIRECTION_NORTH);
-    SDL_GPUTextureSamplerBinding sampler_binding = {0};
-    sampler_binding.texture = atlas_texture;
-    sampler_binding.sampler = nearest_sampler;
+    SDL_GPUTextureSamplerBinding sampler_bindings[2] = {0};
+    sampler_bindings[0].texture = atlas_texture;
+    sampler_bindings[0].sampler = nearest_sampler;
+    sampler_bindings[1].texture = button_texture;
+    sampler_bindings[1].sampler = nearest_sampler;
     SDL_PushGPUDebugGroup(command_buffer, "ui");
-    SDL_BindGPUGraphicsPipeline(render_pass, hud_pipeline);
-    SDL_BindGPUFragmentSamplers(render_pass, 0, &sampler_binding, 1);
-    SDL_PushGPUVertexUniformData(command_buffer, 0, hud, sizeof(hud));
+    SDL_BindGPUGraphicsPipeline(render_pass, ui_pipeline);
+    SDL_BindGPUFragmentSamplers(render_pass, 0, sampler_bindings, 2);
+    SDL_PushGPUVertexUniformData(command_buffer, 0, ui, sizeof(ui));
     SDL_PushGPUFragmentUniformData(command_buffer, 0, &block, sizeof(block));
-    SDL_DrawGPUPrimitives(render_pass, 6, HUD_INSTANCE_COUNT, 0, 0);
+    SDL_DrawGPUPrimitives(render_pass, 6, UI_INSTANCE_COUNT, 0, 0);
     SDL_PopGPUDebugGroup(command_buffer);
     SDL_EndGPURenderPass(render_pass);
 }
@@ -719,7 +834,7 @@ static void Render()
     Camera_Update(&player.camera);
     RenderOpaquePass(command_buffer, swapchain_texture);
     RenderTransparentPass(command_buffer, swapchain_texture);
-    RenderHudPass(command_buffer, swapchain_texture);
+    RenderUIPass(command_buffer, swapchain_texture);
     SDL_SubmitGPUCommandBuffer(command_buffer);
 }
 
@@ -741,6 +856,7 @@ SDL_AppResult SDLCALL SDL_AppIterate(void* appstate)
     Player_Update(&player, dt);
     Sky_Update(&sky, dt / 1000.0f);
     Input_Update(dt);
+    Sound_Update();
     Render();
     if (ticks - save_ticks >= SAVE_INTERVAL)
     {

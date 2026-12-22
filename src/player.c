@@ -5,6 +5,7 @@
 #include "input.h"
 #include "player.h"
 #include "save.h"
+#include "sound.h"
 #include "world.h"
 
 typedef struct PlayerSave
@@ -23,8 +24,11 @@ static const float SPRINT_MULTIPLER = 2.5f;
 static const float SENSITIVITY = 0.1f;
 static const float REACH = 10.0f;
 static const float AIR_ACCELERATION = 6.0f;
-static const float GRAVITY = 24.0f;
-static const float JUMP_SPEED = 8.5f;
+static const float GRAVITY = 32.0f;
+static const float JUMP_SPEED = 9.2f;
+static const float LAND_SPEED = 4.0f;
+static const int WALK_FOOTSTEP_RATE = 400;
+static const int SPRINT_FOOTSTEP_RATE = 250;
 static const float FLY_SPEED = 0.05f;
 static const float COLLISION_STEP = 0.1f;
 static const float GROUND_OFFSET = 0.002f;
@@ -140,6 +144,12 @@ static void Move(Player* player, float dt)
         Camera_Move(&player->camera, delta[0] * speed * dt, delta[1] * speed * dt, delta[2] * speed * dt);
         return;
     }
+    int footstep = SDL_GetTicks() / (sprint ? SPRINT_FOOTSTEP_RATE : WALK_FOOTSTEP_RATE);
+    if (footstep != player->footstep && player->is_on_ground && (delta[0] || delta[2]))
+    {
+        Sound_Play(SOUND_FOOTSTEP);
+    }
+    player->footstep = footstep;
     dt = SDL_min(dt * 0.001f, 0.05f);
     float right = delta[0];
     float forward = delta[2];
@@ -179,6 +189,10 @@ static void Move(Player* player, float dt)
     {
         hits[i] = MoveAxis(player->camera.position, i, player->velocity[i] * dt);
     }
+    if (hits[1] && player->velocity[1] < -LAND_SPEED)
+    {
+        Sound_Play(SOUND_LAND);
+    }
     player->is_on_ground = hits[1] && player->velocity[1] < 0.0f;
     for (int i = 0; i < 3; i++)
     {
@@ -215,6 +229,7 @@ void Player_Update(Player* player, float dt)
     {
         player->controller++;
         player->controller %= PLAYER_CONTROLLER_COUNT;
+        Sound_Play(SOUND_BUTTON);
     }
     float pan[2];
     Input_GetRotation(pan);
@@ -227,10 +242,12 @@ void Player_Update(Player* player, float dt)
         static const int COUNT = BLOCK_COUNT - BLOCK_EMPTY - 1;
         int block = (player->block - (BLOCK_EMPTY + 1) + change_block) % COUNT;
         player->block = (block < 0 ? block + COUNT : block) + BLOCK_EMPTY + 1;
+        Sound_Play(SOUND_BUTTON);
     }
     if (Input_GetSelectBlock() && player->query.block != BLOCK_EMPTY)
     {
         player->block = player->query.block;
+        Sound_Play(SOUND_BUTTON);
     }
     if (Input_GetBreakBlock() && player->query.block != BLOCK_EMPTY)
     {

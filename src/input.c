@@ -1,45 +1,49 @@
 #include <SDL3/SDL.h>
 
-#include "hud.inc"
 #include "input.h"
+#include "ui.inc"
 
-static const float BUTTONS[HUD_BUTTON_COUNT][2] =
+static const float BUTTONS[UI_BUTTON_COUNT][2] =
 {
-    {HUD_BUTTON_PLACE_X, HUD_BUTTON_PLACE_Y},
-    {HUD_BUTTON_BREAK_X, HUD_BUTTON_BREAK_Y},
-    {HUD_BUTTON_JUMP_X, HUD_BUTTON_JUMP_Y},
-    {HUD_BUTTON_SPRINT_X, HUD_BUTTON_SPRINT_Y},
-    {HUD_BUTTON_BLOCK_NEXT_X, HUD_BUTTON_BLOCK_NEXT_Y},
-    {HUD_BUTTON_CONTROLLER_X, HUD_BUTTON_CONTROLLER_Y},
-    {HUD_BUTTON_BLOCK_PREV_X, HUD_BUTTON_BLOCK_PREV_Y},
+    {UI_BUTTON_PLACE_X, UI_BUTTON_PLACE_Y},
+    {UI_BUTTON_BREAK_X, UI_BUTTON_BREAK_Y},
+    {UI_BUTTON_JUMP_X, UI_BUTTON_JUMP_Y},
+    {UI_BUTTON_SPRINT_X, UI_BUTTON_SPRINT_Y},
+    {UI_BUTTON_BLOCK_NEXT_X, UI_BUTTON_BLOCK_NEXT_Y},
+    {UI_BUTTON_CONTROLLER_X, UI_BUTTON_CONTROLLER_Y},
+    {UI_BUTTON_BLOCK_PREV_X, UI_BUTTON_BLOCK_PREV_Y},
 };
 
 static const float GAMEPAD_DEADZONE = 0.2f;
 static const float GAMEPAD_THRESHOLD = 0.5f;
 static const float GAMEPAD_SENSITIVITY = 2.0f;
 
-static SDL_Window* window;                     // k&m / touch / gamepad
-static InputDevice device;                     // k&m / touch / gamepad
-static float movement[3];                      // k&m / touch / gamepad
-static float rotation[2];                      // k&m / touch / gamepad
-static bool jump;                              // k&m / touch / gamepad
-static bool sprint;                            // k&m / touch / gamepad
-static bool break_block;                       // k&m / touch / gamepad
-static bool select_block;                      // k&m / touch / gamepad
-static bool place_block;                       // k&m / touch / gamepad
-static int change_block;                       // k&m / touch / gamepad
-static bool toggle_controller;                 // k&m / touch / gamepad
-static bool reset_sky;                         // k&m / touch / gamepad
-static SDL_FingerID buttons[HUD_BUTTON_COUNT]; // touch
-static SDL_FingerID move_finger;               // touch
-static SDL_FingerID look_finger;               // touch
-static float move_origin[2];                   // touch
-static SDL_Gamepad* gamepad;                   // gamepad
-static bool triggers[2];                       // gamepad
+static SDL_Window* window;                    // k&m / touch / gamepad
+static InputDevice device;                    // k&m / touch / gamepad
+static float movement[3];                     // k&m / touch / gamepad
+static float rotation[2];                     // k&m / touch / gamepad
+static bool jump;                             // k&m / touch / gamepad
+static bool sprint;                           // k&m / touch / gamepad
+static bool break_block;                      // k&m / touch / gamepad
+static bool select_block;                     // k&m / touch / gamepad
+static bool place_block;                      // k&m / touch / gamepad
+static int change_block;                      // k&m / touch / gamepad
+static bool toggle_controller;                // k&m / touch / gamepad
+static bool reset_sky;                        // k&m / touch / gamepad
+static SDL_FingerID buttons[UI_BUTTON_COUNT]; // touch
+static SDL_FingerID move_finger;              // touch
+static SDL_FingerID look_finger;              // touch
+static float move_origin[2];                  // touch
+static SDL_Gamepad* gamepad;                  // gamepad
+static bool triggers[2];                      // gamepad
 
 void Input_Init(SDL_Window* in_window)
 {
     window = in_window;
+    if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD))
+    {
+        SDL_Log("Failed to initialize gamepad: %s", SDL_GetError());
+    }
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
     int count;
     SDL_free(SDL_GetTouchDevices(&count));
@@ -61,20 +65,15 @@ void Input_Free()
 
 void Input_GetSafeArea(float safe[4])
 {
-    int width;
     int height;
-    int pixel_width;
-    int pixel_height;
     SDL_Rect area;
-    SDL_GetWindowSize(window, &width, &height);
-    SDL_GetWindowSizeInPixels(window, &pixel_width, &pixel_height);
+    SDL_GetWindowSizeInPixels(window, NULL, &height);
     SDL_GetWindowSafeArea(window, &area);
-    float x = width ? (float) pixel_width / width : 1.0f;
-    float y = height ? (float) pixel_height / height : 1.0f;
-    safe[0] = area.x * x;
-    safe[1] = pixel_height - (area.y + area.h) * y;
-    safe[2] = area.w * x;
-    safe[3] = area.h * y;
+    float density = SDL_GetWindowPixelDensity(window);
+    safe[0] = area.x * density;
+    safe[1] = height - (area.y + area.h) * density;
+    safe[2] = area.w * density;
+    safe[3] = area.h * density;
 }
 
 static float GetTouch(const SDL_Event* event, float touch[2], float viewport[2])
@@ -86,7 +85,7 @@ static float GetTouch(const SDL_Event* event, float touch[2], float viewport[2])
     viewport[1] = height;
     touch[0] = event->tfinger.x * viewport[0];
     touch[1] = viewport[1] - event->tfinger.y * viewport[1];
-    float scale = HUD_SCALE(viewport[0], viewport[1]);
+    float scale = UI_SCALE(viewport[0], viewport[1]);
     return scale;
 }
 
@@ -214,12 +213,12 @@ SDL_AppResult Input_Event(const SDL_Event* event)
         float safe[4];
         Input_GetSafeArea(safe);
         int index = -1;
-        float radius = HUD_BUTTON_RADIUS * scale;
-        for (int i = 0; i < HUD_BUTTON_COUNT; i++)
+        float extent = UI_BUTTON_SIZE * 0.5f * scale;
+        for (int i = 0; i < UI_BUTTON_COUNT; i++)
         {
-            float x = HUD_BUTTON_CENTER_X(safe[0], safe[2], i, BUTTONS[i][0], scale) - touch[0];
-            float y = HUD_BUTTON_CENTER_Y(safe[1], BUTTONS[i][1], scale) - touch[1];
-            if (x * x + y * y <= radius * radius)
+            float x = UI_BUTTON_CENTER_X(safe[0], safe[2], BUTTONS[i][0], scale) - touch[0];
+            float y = UI_BUTTON_CENTER_Y(safe[1], BUTTONS[i][1], scale) - touch[1];
+            if (SDL_fabsf(x) <= extent && SDL_fabsf(y) <= extent)
             {
                 index = i;
             }
@@ -227,11 +226,11 @@ SDL_AppResult Input_Event(const SDL_Event* event)
         if (index >= 0)
         {
             buttons[index] = event->tfinger.fingerID;
-            place_block |= index == HUD_BUTTON_PLACE;
-            break_block |= index == HUD_BUTTON_BREAK;
-            change_block += index == HUD_BUTTON_BLOCK_NEXT;
-            change_block -= index == HUD_BUTTON_BLOCK_PREV;
-            toggle_controller |= index == HUD_BUTTON_CONTROLLER;
+            place_block |= index == UI_BUTTON_PLACE;
+            break_block |= index == UI_BUTTON_BREAK;
+            change_block += index == UI_BUTTON_BLOCK_NEXT;
+            change_block -= index == UI_BUTTON_BLOCK_PREV;
+            toggle_controller |= index == UI_BUTTON_CONTROLLER;
         }
         else if (touch[0] < viewport[0] * 0.5f)
         {
@@ -252,7 +251,7 @@ SDL_AppResult Input_Event(const SDL_Event* event)
         float scale = GetTouch(event, touch, viewport);
         if (event->tfinger.fingerID == move_finger)
         {
-            float radius = HUD_STICK_RADIUS * scale;
+            float radius = UI_STICK_RADIUS * scale;
             movement[0] = SDL_clamp((touch[0] - move_origin[0]) / radius, -1.0f, 1.0f);
             movement[2] = SDL_clamp((touch[1] - move_origin[1]) / radius, -1.0f, 1.0f);
         }
@@ -264,6 +263,7 @@ SDL_AppResult Input_Event(const SDL_Event* event)
         break;
     }
     case SDL_EVENT_FINGER_UP:
+    case SDL_EVENT_FINGER_CANCELED:
     {
         SetDevice(INPUT_DEVICE_TOUCH);
         if (event->tfinger.fingerID == move_finger)
@@ -277,7 +277,7 @@ SDL_AppResult Input_Event(const SDL_Event* event)
         }
         else
         {
-            for (int i = 0; i < HUD_BUTTON_COUNT; i++)
+            for (int i = 0; i < UI_BUTTON_COUNT; i++)
             {
                 if (buttons[i] == event->tfinger.fingerID)
                 {
@@ -393,8 +393,8 @@ void Input_Update(float dt)
     }
     case INPUT_DEVICE_TOUCH:
     {
-        jump = buttons[HUD_BUTTON_JUMP] != 0;
-        sprint = buttons[HUD_BUTTON_SPRINT] != 0;
+        jump = buttons[UI_BUTTON_JUMP] != 0;
+        sprint = buttons[UI_BUTTON_SPRINT] != 0;
         break;
     }
     case INPUT_DEVICE_GAMEPAD:

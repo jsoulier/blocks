@@ -57,6 +57,6 @@ Output main(Input input)
     float3 ambient = Ambient.xyz;
     float3 sky = GetSky(input.WorldPosition.xyz - PlayerPosition, SkyTop.xyz, SkyHorizon.xyz);
     float fog = GetFog(distance(input.WorldPosition.xz, PlayerPosition.xz));
-    output.Color = float4(lerp(albedo * (light + ambient * input.AO), sky, fog), 1.0f);
+    output.Color = float4(lerp(albedo * (light + ambient) * input.AO, sky, fog), 1.0f);
     return output;
 }

@@ -13,8 +13,25 @@ else()
     set(CMAKE_LIBRARY_OUTPUT_DIRECTORY_DEBUG ${BINARY_DIR})
 endif()
 make_directory(${BINARY_DIR})
-configure_file(textures/atlas.png ${BINARY_DIR} COPYONLY)
 
+set(ASSETS
+    sounds/footstep01.wav
+    sounds/footstep05.wav
+    sounds/footstep07.wav
+    sounds/footstep08.wav
+    sounds/peaceful_days.wav
+    sounds/sand_castles.wav
+    sounds/select_006.wav
+    sounds/summer_memories.wav
+    textures/atlas.png
+    textures/break.png
+    textures/fly.png
+    textures/jump.png
+    textures/next.png
+    textures/place.png
+    textures/prev.png
+    textures/sprint.png
+)
 set(SRC
     lib/sqlite3/sqlite3.c
     lib/stb/stb.c
@@ -29,6 +46,7 @@ set(SRC
     src/save.c
     src/shader.c
     src/sky.c
+    src/sound.c
     src/voxel.c
     src/worker.c
     src/world.c
@@ -50,11 +68,17 @@ target_include_directories(blocks PUBLIC lib/jsmn)
 target_include_directories(blocks PUBLIC lib/sqlite3)
 target_include_directories(blocks PUBLIC lib/stb)
 target_link_libraries(blocks PRIVATE SDL3::SDL3)
+foreach(PATH ${ASSETS})
+    configure_file(${PATH} ${BINARY_DIR} COPYONLY)
+endforeach()
 if(EMSCRIPTEN)
     set_target_properties(blocks PROPERTIES SUFFIX .html)
     target_link_options(blocks PRIVATE -sALLOW_MEMORY_GROWTH=1 -sASYNCIFY=1)
-    target_link_options(blocks PRIVATE "SHELL:--preload-file ${BINARY_DIR}/atlas.png@/atlas.png")
-    set_property(TARGET blocks APPEND PROPERTY LINK_DEPENDS ${BINARY_DIR}/atlas.png)
+    foreach(PATH ${ASSETS})
+        get_filename_component(NAME ${PATH} NAME)
+        target_link_options(blocks PRIVATE "SHELL:--preload-file ${BINARY_DIR}/${NAME}@/${NAME}")
+        set_property(TARGET blocks APPEND PROPERTY LINK_DEPENDS ${BINARY_DIR}/${NAME})
+    endforeach()
 endif()
 
 find_program(SHADERCROSS shadercross)
@@ -139,13 +163,13 @@ function(add_shader FILE)
     endif()
     package(${JSON})
 endfunction()
-add_shader(hud.frag shaders/shader.hlsl src/hud.inc src/voxel.inc)
-add_shader(hud.vert shaders/shader.hlsl src/hud.inc src/voxel.inc)
-add_shader(opaque.frag shaders/shader.hlsl src/hud.inc src/voxel.inc)
-add_shader(opaque.vert shaders/shader.hlsl src/hud.inc src/voxel.inc)
-add_shader(raycast.frag shaders/shader.hlsl src/hud.inc src/voxel.inc)
-add_shader(raycast.vert shaders/shader.hlsl src/hud.inc src/voxel.inc)
-add_shader(sky.frag shaders/shader.hlsl src/hud.inc src/voxel.inc)
-add_shader(sky.vert shaders/shader.hlsl src/hud.inc src/voxel.inc)
-add_shader(transparent.frag shaders/shader.hlsl src/hud.inc src/voxel.inc)
-add_shader(transparent.vert shaders/shader.hlsl src/hud.inc src/voxel.inc)
+add_shader(opaque.frag shaders/shader.hlsl src/ui.inc src/voxel.inc)
+add_shader(opaque.vert shaders/shader.hlsl src/ui.inc src/voxel.inc)
+add_shader(raycast.frag shaders/shader.hlsl src/ui.inc src/voxel.inc)
+add_shader(raycast.vert shaders/shader.hlsl src/ui.inc src/voxel.inc)
+add_shader(sky.frag shaders/shader.hlsl src/ui.inc src/voxel.inc)
+add_shader(sky.vert shaders/shader.hlsl src/ui.inc src/voxel.inc)
+add_shader(transparent.frag shaders/shader.hlsl src/ui.inc src/voxel.inc)
+add_shader(transparent.vert shaders/shader.hlsl src/ui.inc src/voxel.inc)
+add_shader(ui.frag shaders/shader.hlsl src/ui.inc src/voxel.inc)
+add_shader(ui.vert shaders/shader.hlsl src/ui.inc src/voxel.inc)

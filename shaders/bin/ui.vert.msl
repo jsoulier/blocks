@@ -1,0 +1,161 @@
+#pragma clang diagnostic ignored "-Wmissing-prototypes"
+#pragma clang diagnostic ignored "-Wmissing-braces"
+
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+template<typename T, size_t Num>
+struct spvUnsafeArray
+{
+    T elements[Num ? Num : 1];
+    
+    thread T& operator [] (size_t pos) thread
+    {
+        return elements[pos];
+    }
+    constexpr const thread T& operator [] (size_t pos) const thread
+    {
+        return elements[pos];
+    }
+    
+    device T& operator [] (size_t pos) device
+    {
+        return elements[pos];
+    }
+    constexpr const device T& operator [] (size_t pos) const device
+    {
+        return elements[pos];
+    }
+    
+    constexpr const constant T& operator [] (size_t pos) const constant
+    {
+        return elements[pos];
+    }
+    
+    threadgroup T& operator [] (size_t pos) threadgroup
+    {
+        return elements[pos];
+    }
+    constexpr const threadgroup T& operator [] (size_t pos) const threadgroup
+    {
+        return elements[pos];
+    }
+};
+
+struct type_UniformBuffer
+{
+    int2 Viewport;
+    int Touch;
+    int Padding;
+    int4 Safe;
+};
+
+constant spvUnsafeArray<float2, 6> _70 = spvUnsafeArray<float2, 6>({ float2(0.0), float2(1.0, 0.0), float2(0.0, 1.0), float2(0.0, 1.0), float2(1.0, 0.0), float2(1.0) });
+constant spvUnsafeArray<float2, 7> _71 = spvUnsafeArray<float2, 7>({ float2(60.0), float2(156.0, 60.0), float2(60.0, 156.0), float2(156.0), float2(-156.0, 60.0), float2(60.0, 252.0), float2(-60.0, 60.0) });
+
+struct main0_out
+{
+    float2 out_var_TEXCOORD0 [[user(locn0)]];
+    uint out_var_TEXCOORD1 [[user(locn1)]];
+    float4 gl_Position [[position]];
+};
+
+vertex main0_out main0(constant type_UniformBuffer& UniformBuffer [[buffer(0)]], uint gl_VertexIndex [[vertex_id]], uint gl_InstanceIndex [[instance_id]])
+{
+    main0_out out = {};
+    float2 _83 = float2(UniformBuffer.Viewport);
+    float4 _86 = float4(UniformBuffer.Safe);
+    float _88 = _83.x * 0.0007812500116415321826934814453125;
+    float _90 = _83.y * 0.001388888922519981861114501953125;
+    float _92 = (_88 > _90) ? _88 : _90;
+    bool _97;
+    if (gl_InstanceIndex != 0u)
+    {
+        _97 = gl_InstanceIndex == 1u;
+    }
+    else
+    {
+        _97 = true;
+    }
+    float2 _181;
+    float2 _182;
+    if (_97)
+    {
+        float2 _101 = _83 * 0.5;
+        float2 _105 = select(float2(2.0, 8.0), float2(8.0, 2.0), bool2(gl_InstanceIndex == 0u)) * _92;
+        _181 = _101 + _105;
+        _182 = _101 - _105;
+    }
+    else
+    {
+        float2 _179;
+        float2 _180;
+        if (gl_InstanceIndex == 9u)
+        {
+            float2 _115 = _86.xy + float2(10.0 * _92);
+            float2 _146;
+            float2 _147;
+            if (UniformBuffer.Touch != 0)
+            {
+                float _133;
+                if (_71[0u].x < 0.0)
+                {
+                    _133 = 0.0;
+                }
+                else
+                {
+                    _133 = _86.z;
+                }
+                float2 _141 = float2((_86.x + _133) - (_71[0u].x * _92), _86.y + (_71[0u].y * _92));
+                float2 _143 = float2(25.0 * _92);
+                _146 = _141 + _143;
+                _147 = _141 - _143;
+            }
+            else
+            {
+                _146 = _115 + float2(50.0 * _92);
+                _147 = _115;
+            }
+            _179 = _146;
+            _180 = _147;
+        }
+        else
+        {
+            float2 _177;
+            float2 _178;
+            if (UniformBuffer.Touch == 0)
+            {
+                _177 = float2(0.0);
+                _178 = float2(0.0);
+            }
+            else
+            {
+                uint _154 = gl_InstanceIndex - 2u;
+                float _164;
+                if (_71[_154].x < 0.0)
+                {
+                    _164 = 0.0;
+                }
+                else
+                {
+                    _164 = _86.z;
+                }
+                float2 _172 = float2((_86.x + _164) - (_71[_154].x * _92), _86.y + (_71[_154].y * _92));
+                float2 _174 = float2(40.0 * _92);
+                _177 = _172 + _174;
+                _178 = _172 - _174;
+            }
+            _179 = _177;
+            _180 = _178;
+        }
+        _181 = _179;
+        _182 = _180;
+    }
+    out.gl_Position = float4(((mix(_182, _181, _70[gl_VertexIndex]) / _83) * 2.0) - float2(1.0), 0.0, 1.0);
+    out.out_var_TEXCOORD0 = float2(_70[gl_VertexIndex].x, 1.0 - _70[gl_VertexIndex].y);
+    out.out_var_TEXCOORD1 = gl_InstanceIndex;
+    return out;
+}
+

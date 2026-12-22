@@ -31,22 +31,22 @@ static const float2 kPositions[6] =
     float2(1.0f, 1.0f),
 };
 
-static const float2 kButtons[HUD_BUTTON_COUNT] =
+static const float2 kButtons[UI_BUTTON_COUNT] =
 {
-    float2(HUD_BUTTON_PLACE_X, HUD_BUTTON_PLACE_Y),
-    float2(HUD_BUTTON_BREAK_X, HUD_BUTTON_BREAK_Y),
-    float2(HUD_BUTTON_JUMP_X, HUD_BUTTON_JUMP_Y),
-    float2(HUD_BUTTON_SPRINT_X, HUD_BUTTON_SPRINT_Y),
-    float2(HUD_BUTTON_BLOCK_NEXT_X, HUD_BUTTON_BLOCK_NEXT_Y),
-    float2(HUD_BUTTON_CONTROLLER_X, HUD_BUTTON_CONTROLLER_Y),
-    float2(HUD_BUTTON_BLOCK_PREV_X, HUD_BUTTON_BLOCK_PREV_Y),
+    float2(UI_BUTTON_PLACE_X, UI_BUTTON_PLACE_Y),
+    float2(UI_BUTTON_BREAK_X, UI_BUTTON_BREAK_Y),
+    float2(UI_BUTTON_JUMP_X, UI_BUTTON_JUMP_Y),
+    float2(UI_BUTTON_SPRINT_X, UI_BUTTON_SPRINT_Y),
+    float2(UI_BUTTON_BLOCK_NEXT_X, UI_BUTTON_BLOCK_NEXT_Y),
+    float2(UI_BUTTON_CONTROLLER_X, UI_BUTTON_CONTROLLER_Y),
+    float2(UI_BUTTON_BLOCK_PREV_X, UI_BUTTON_BLOCK_PREV_Y),
 };
 
 static float2 GetCenter(uint index, float4 safe, float scale)
 {
     float2 offset = kButtons[index];
-    float x = HUD_BUTTON_CENTER_X(safe.x, safe.z, index, offset.x, scale);
-    float y = HUD_BUTTON_CENTER_Y(safe.y, offset.y, scale);
+    float x = UI_BUTTON_CENTER_X(safe.x, safe.z, offset.x, scale);
+    float y = UI_BUTTON_CENTER_Y(safe.y, offset.y, scale);
     return float2(x, y);
 }
 
@@ -54,23 +54,29 @@ Output main(Input input)
 {
     float2 viewport = float2(Viewport);
     float4 safe = float4(Safe);
-    float scale = HUD_SCALE(viewport.x, viewport.y);
+    float scale = UI_SCALE(viewport.x, viewport.y);
     float2 minimum;
     float2 maximum;
     Output output;
     output.Instance = input.InstanceID;
-    if (input.InstanceID == HUD_INSTANCE_CROSSHAIR_X || input.InstanceID == HUD_INSTANCE_CROSSHAIR_Y)
+    if (input.InstanceID == UI_INSTANCE_CROSSHAIR_X || input.InstanceID == UI_INSTANCE_CROSSHAIR_Y)
     {
         float2 center = viewport * 0.5f;
-        float2 size = float2(HUD_CROSSHAIR_WIDTH, HUD_CROSSHAIR_HEIGHT);
-        size = input.InstanceID == HUD_INSTANCE_CROSSHAIR_X ? size.xy : size.yx;
+        float2 size = float2(UI_CROSSHAIR_WIDTH, UI_CROSSHAIR_HEIGHT);
+        size = input.InstanceID == UI_INSTANCE_CROSSHAIR_X ? size.xy : size.yx;
         minimum = center - size * scale;
         maximum = center + size * scale;
     }
-    else if (input.InstanceID == HUD_INSTANCE_BLOCK)
+    else if (input.InstanceID == UI_INSTANCE_BLOCK)
     {
-        minimum = safe.xy + HUD_BLOCK_MARGIN * scale;
-        maximum = minimum + HUD_BLOCK_SIZE * scale;
+        minimum = safe.xy + UI_BLOCK_MARGIN * scale;
+        maximum = minimum + UI_BLOCK_SIZE * scale;
+        if (Touch)
+        {
+            float2 center = GetCenter(UI_BUTTON_PLACE, safe, scale);
+            minimum = center - UI_BLOCK_SIZE * 0.5f * scale;
+            maximum = center + UI_BLOCK_SIZE * 0.5f * scale;
+        }
     }
     else if (!Touch)
     {
@@ -79,9 +85,9 @@ Output main(Input input)
     }
     else
     {
-        float2 center = GetCenter(input.InstanceID - HUD_INSTANCE_BUTTON, safe, scale);
-        minimum = center - HUD_BUTTON_RADIUS * scale;
-        maximum = center + HUD_BUTTON_RADIUS * scale;
+        float2 center = GetCenter(input.InstanceID - UI_INSTANCE_BUTTON, safe, scale);
+        minimum = center - UI_BUTTON_SIZE * 0.5f * scale;
+        maximum = center + UI_BUTTON_SIZE * 0.5f * scale;
     }
     float2 position = lerp(minimum, maximum, kPositions[input.VertexID]);
     position = position / viewport * 2.0f - 1.0f;

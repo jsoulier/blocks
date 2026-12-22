@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include "direction.h"
+#include "light.h"
 
 #define BLOCK_WIDTH 16
 
@@ -36,17 +37,6 @@ enum // Block
 
     BLOCK_COUNT,
 };
-
-typedef struct Light
-{
-    Sint32 x;
-    Sint32 y;
-    Sint32 z;
-    Uint8 red;
-    Uint8 green;
-    Uint8 blue;
-    Uint8 radius;
-} Light;
 
 SDL_GPUBuffer* Block_GetBuffer(SDL_GPUDevice* device);
 bool Block_IsOpaque(Block block);

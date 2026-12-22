@@ -1,13 +1,8 @@
 # Blocks
 
-Tiny Minecraft clone in C and HLSL using the new SDL3 GPU API ([click here to play!](https://jsoulier.github.io/blocks/))
+Tiny Minecraft clone in C and HLSL using the new SDL3 GPU API ([click here to play](https://jsoulier.github.io/blocks/))
 
-![](doc/image3.png)
-*Running on Desktop*
-
-![](doc/image1.jpg)
-![](doc/image4.jpg)
-*Running on Android*
+![](doc/image.png)
 
 ### Features
 
@@ -20,6 +15,7 @@ Tiny Minecraft clone in C and HLSL using the new SDL3 GPU API ([click here to pl
 - Blocks and sprites
 - Basic lighting
 - Day and night cycle
+- Sound effects and music
 
 ### Building
 

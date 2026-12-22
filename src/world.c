@@ -3,9 +3,11 @@
 #include "block.h"
 #include "buffer.h"
 #include "camera.h"
+#include "light.h"
 #include "map.h"
 #include "rand.h"
 #include "save.h"
+#include "sound.h"
 #include "voxel.h"
 #include "voxel.inc"
 #include "worker.h"
@@ -819,6 +821,7 @@ void World_SetBlock(const int position[3], Block block)
     int bz = position[2];
     WorldBlockToChunkBlock(chunk, &bx, &by, &bz);
     Block old_block = SetChunkBlock(chunk, position[0], position[1], position[2], block);
+    Sound_Play(block == BLOCK_EMPTY ? SOUND_BREAK : SOUND_PLACE);
     int min_x = bx == 0 ? -1 : 0;
     int max_x = bx == CHUNK_WIDTH - 1 ? 1 : 0;
     int min_z = bz == 0 ? -1 : 0;

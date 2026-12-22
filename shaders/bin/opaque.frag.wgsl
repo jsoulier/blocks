@@ -135,7 +135,7 @@ fn main_1() {
     let _e156 = (_e83 - _e155);
     let _e158 = UniformBuffer_2.SkyTop;
     let _e161 = UniformBuffer_2.SkyHorizon;
-    let _e181 = mix((_e74.xyz * (_e150 + (_e152.xyz * _e55))), mix(_e161.xyz, _e158.xyz, vec3(((atan2(_e156.y, length(_e156.xz)) + 1.5707964f) * 0.31830987f))), vec3(min(pow((distance(_e52.xz, _e155.xz) * 0.004f), 2.5f), 1f)));
+    let _e181 = mix(((_e74.xyz * (_e150 + _e152.xyz)) * _e55), mix(_e161.xyz, _e158.xyz, vec3(((atan2(_e156.y, length(_e156.xz)) + 1.5707964f) * 0.31830987f))), vec3(min(pow((distance(_e52.xz, _e155.xz) * 0.004f), 2.5f), 1f)));
     out_u002e_var_u002e_SV_Target0_ = vec4<f32>(_e181.x, _e181.y, _e181.z, 1f);
     out_u002e_var_u002e_SV_Target1_ = _e52;
     return;

@@ -1,0 +1,44 @@
+#ifndef UI_INC
+#define UI_INC
+
+#define UI_WIDTH 1280.0f
+#define UI_HEIGHT 720.0f
+#define UI_MAX(a, b) ((a) > (b) ? (a) : (b))
+#define UI_SCALE(w, h) UI_MAX((w) / UI_WIDTH, (h) / UI_HEIGHT)
+#define UI_CROSSHAIR_WIDTH 8.0f
+#define UI_CROSSHAIR_HEIGHT 2.0f
+#define UI_BLOCK_MARGIN 10.0f
+#define UI_BLOCK_SIZE 50.0f
+#define UI_BUTTON_CENTER_X(x, w, o, s) ((x) + ((o) < 0.0f ? 0.0f : (w)) - (o) * (s))
+#define UI_BUTTON_CENTER_Y(y, o, s) ((y) + (o) * (s))
+#define UI_STICK_RADIUS 120.0f
+#define UI_BUTTON_SIZE 80.0f
+#define UI_BUTTON_COUNT 7
+#define UI_BUTTON_PLACE 0
+#define UI_BUTTON_BREAK 1
+#define UI_BUTTON_JUMP 2
+#define UI_BUTTON_SPRINT 3
+#define UI_BUTTON_BLOCK_NEXT 4
+#define UI_BUTTON_CONTROLLER 5
+#define UI_BUTTON_BLOCK_PREV 6
+#define UI_BUTTON_PLACE_X 60.0f
+#define UI_BUTTON_PLACE_Y 60.0f
+#define UI_BUTTON_BREAK_X 156.0f
+#define UI_BUTTON_BREAK_Y 60.0f
+#define UI_BUTTON_JUMP_X 60.0f
+#define UI_BUTTON_JUMP_Y 156.0f
+#define UI_BUTTON_SPRINT_X 156.0f
+#define UI_BUTTON_SPRINT_Y 156.0f
+#define UI_BUTTON_BLOCK_NEXT_X -156.0f
+#define UI_BUTTON_BLOCK_NEXT_Y 60.0f
+#define UI_BUTTON_CONTROLLER_X 60.0f
+#define UI_BUTTON_CONTROLLER_Y 252.0f
+#define UI_BUTTON_BLOCK_PREV_X -60.0f
+#define UI_BUTTON_BLOCK_PREV_Y 60.0f
+#define UI_INSTANCE_CROSSHAIR_X 0
+#define UI_INSTANCE_CROSSHAIR_Y 1
+#define UI_INSTANCE_BUTTON 2
+#define UI_INSTANCE_BLOCK (UI_INSTANCE_BUTTON + UI_BUTTON_COUNT)
+#define UI_INSTANCE_COUNT (UI_INSTANCE_BLOCK + 1)
+
+#endif
