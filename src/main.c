@@ -66,6 +66,7 @@ static Player player;
 static Uint64 last_ticks;
 static Uint64 save_ticks;
 static Uint64 load_ticks;
+static bool is_in_background;
 
 static bool CreateAtlas()
 {
@@ -349,6 +350,10 @@ static bool CreateTransparentPipeline()
     info.vertex_input_state.num_vertex_buffers = 1;
     info.vertex_input_state.vertex_buffer_descriptions = vertex_buffers;
     info.depth_stencil_state.enable_depth_test = true;
+#ifdef SDL_PLATFORM_EMSCRIPTEN
+    // TODO: Remove when SDL's WebGPU backend supports depth testing without depth writes
+    info.depth_stencil_state.enable_depth_write = true;
+#endif
     info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
     info.multisample_state.sample_count = SAMPLE_COUNT;
     info.rasterizer_state.enable_depth_clip = true;
@@ -397,6 +402,10 @@ static bool CreateRaycastPipeline()
     info.target_info.has_depth_stencil_target = true;
     info.target_info.depth_stencil_format = depth_format;
     info.depth_stencil_state.enable_depth_test = true;
+#ifdef SDL_PLATFORM_EMSCRIPTEN
+    // TODO: Remove when SDL's WebGPU backend supports depth testing without depth writes
+    info.depth_stencil_state.enable_depth_write = true;
+#endif
     info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
     info.rasterizer_state.enable_depth_clip = true;
     info.rasterizer_state.enable_depth_bias = true;
@@ -840,6 +849,11 @@ static void Render()
 
 SDL_AppResult SDLCALL SDL_AppIterate(void* appstate)
 {
+    // TODO: Remove when SDL stops destroying the Vulkan surface twice
+    if (is_in_background)
+    {
+        return SDL_APP_CONTINUE;
+    }
     Uint64 ticks = SDL_GetTicks();
     float dt = ticks - last_ticks;
     last_ticks = ticks;
@@ -870,5 +884,13 @@ SDL_AppResult SDLCALL SDL_AppIterate(void* appstate)
 
 SDL_AppResult SDLCALL SDL_AppEvent(void* appstate, SDL_Event* event)
 {
+    if (event->type == SDL_EVENT_WILL_ENTER_BACKGROUND)
+    {
+        is_in_background = true;
+    }
+    else if (event->type == SDL_EVENT_DID_ENTER_FOREGROUND)
+    {
+        is_in_background = false;
+    }
     return Input_Event(event);
 }
